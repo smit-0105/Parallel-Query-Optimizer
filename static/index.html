@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Parallel Query Optimizer — HPC Dashboard</title>
+    <meta name="description" content="High Performance Computing: Parallel Database Query Optimization Dashboard">
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- ═══ Header ═══════════════════════════════════════════════ -->
+    <header id="app-header">
+        <div class="header-left">
+            <div class="logo">
+                <span class="logo-icon">⚡</span>
+                <div>
+                    <h1>Parallel Query Optimizer</h1>
+                    <span class="subtitle">HPC Mini Project — Database Query Parallelization</span>
+                </div>
+            </div>
+        </div>
+        <div class="header-right">
+            <div class="sys-badge" id="sys-cpu">
+                <span class="badge-label">CPUs</span>
+                <span class="badge-value" id="cpu-count">—</span>
+            </div>
+            <div class="sys-badge" id="sys-rows">
+                <span class="badge-label">Total Rows</span>
+                <span class="badge-value" id="total-rows">—</span>
+            </div>
+            <div class="sys-badge accent" id="sys-status">
+                <span class="badge-label">Status</span>
+                <span class="badge-value" id="status-text">Ready</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- ═══ Main Content ═════════════════════════════════════════ -->
+    <main id="app-main">
+
+        <!-- Left Panel: Query Editor -->
+        <section id="query-panel" class="panel">
+            <div class="panel-header">
+                <h2>📝 Query Editor</h2>
+                <div class="panel-actions">
+                    <select id="demo-query-select" title="Select a demo query">
+                        <option value="">— Select Demo Query —</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="editor-container">
+                <textarea id="sql-editor" spellcheck="false"
+                    placeholder="Enter SQL query...&#10;&#10;Example:&#10;SELECT e.first_name, e.salary, d.name&#10;FROM employees e&#10;JOIN departments d ON e.department_id = d.id&#10;WHERE e.salary > 80000"></textarea>
+            </div>
+
+            <div class="controls-row">
+                <div class="worker-control">
+                    <label for="worker-slider">Workers:</label>
+                    <input type="range" id="worker-slider" min="1" max="16" value="4">
+                    <span id="worker-count" class="worker-badge">4</span>
+                </div>
+                <div class="btn-group">
+                    <button id="btn-explain" class="btn btn-secondary" title="Show execution plan without running">
+                        📋 Explain
+                    </button>
+                    <button id="btn-execute" class="btn btn-primary" title="Execute query (sequential + parallel)">
+                        ▶ Execute
+                    </button>
+                </div>
+            </div>
+
+            <!-- Database Schema -->
+            <div class="schema-section">
+                <h3>📊 Database Schema</h3>
+                <div id="schema-container" class="schema-grid"></div>
+            </div>
+        </section>
+
+        <!-- Right Panel: Results -->
+        <section id="results-panel" class="panel">
+            <!-- Tabs -->
+            <div class="tabs-header">
+                <button class="tab active" data-tab="results-tab">⚡ Results</button>
+                <button class="tab" data-tab="plan-tab">🌳 Execution Plan</button>
+                <button class="tab" data-tab="benchmark-tab">📈 Benchmark</button>
+            </div>
+
+            <!-- Results Tab -->
+            <div id="results-tab" class="tab-content active">
+                <!-- Performance Cards -->
+                <div class="perf-cards" id="perf-cards" style="display:none;">
+                    <div class="perf-card sequential">
+                        <div class="perf-card-label">Sequential</div>
+                        <div class="perf-card-value" id="seq-time">—</div>
+                        <div class="perf-card-unit">ms</div>
+                    </div>
+                    <div class="perf-card parallel">
+                        <div class="perf-card-label">Parallel</div>
+                        <div class="perf-card-value" id="par-time">—</div>
+                        <div class="perf-card-unit">ms</div>
+                    </div>
+                    <div class="perf-card speedup">
+                        <div class="perf-card-label">Speedup</div>
+                        <div class="perf-card-value" id="speedup-val">—</div>
+                        <div class="perf-card-unit">×</div>
+                    </div>
+                    <div class="perf-card rows">
+                        <div class="perf-card-label">Rows</div>
+                        <div class="perf-card-value" id="row-count">—</div>
+                        <div class="perf-card-unit">returned</div>
+                    </div>
+                </div>
+
+                <!-- Comparison Chart -->
+                <div class="chart-container" id="comparison-chart-container" style="display:none;">
+                    <h3>Execution Time Comparison</h3>
+                    <canvas id="comparison-chart"></canvas>
+                </div>
+
+                <!-- Results Table -->
+                <div class="results-table-container" id="results-table-container" style="display:none;">
+                    <h3>Query Results <span id="results-info" class="text-muted"></span></h3>
+                    <div class="table-wrapper">
+                        <table id="results-table">
+                            <thead id="results-thead"></thead>
+                            <tbody id="results-tbody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Placeholder -->
+                <div id="results-placeholder" class="placeholder">
+                    <div class="placeholder-icon">⚡</div>
+                    <h3>Run a Query to See Results</h3>
+                    <p>Select a demo query or write your own SQL, then click <strong>Execute</strong>.</p>
+                </div>
+            </div>
+
+            <!-- Plan Tab -->
+            <div id="plan-tab" class="tab-content">
+                <div id="plan-container" class="plan-container">
+                    <div class="plan-comparison" id="plan-comparison" style="display:none;">
+                        <div class="plan-column">
+                            <h3>🔵 Sequential Plan</h3>
+                            <div id="seq-plan-tree" class="plan-tree"></div>
+                        </div>
+                        <div class="plan-column">
+                            <h3>🟢 Parallel Plan</h3>
+                            <div id="par-plan-tree" class="plan-tree"></div>
+                        </div>
+                    </div>
+
+                    <!-- Join Analysis -->
+                    <div id="join-analysis" class="join-analysis" style="display:none;"></div>
+
+                    <!-- Cost Breakdown -->
+                    <div id="cost-breakdown" class="cost-breakdown" style="display:none;">
+                        <h3>💰 Cost Breakdown</h3>
+                        <canvas id="cost-chart"></canvas>
+                    </div>
+
+                    <div id="plan-placeholder" class="placeholder">
+                        <div class="placeholder-icon">🌳</div>
+                        <h3>Execution Plans</h3>
+                        <p>Click <strong>Explain</strong> or <strong>Execute</strong> to see query plans.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Benchmark Tab -->
+            <div id="benchmark-tab" class="tab-content">
+                <div class="benchmark-controls">
+                    <button id="btn-benchmark" class="btn btn-accent">
+                        🚀 Run Full Benchmark
+                    </button>
+                    <button id="btn-scalability" class="btn btn-secondary">
+                        📊 Scalability Test
+                    </button>
+                </div>
+
+                <div id="benchmark-results" style="display:none;">
+                    <!-- Summary Cards -->
+                    <div class="benchmark-summary" id="benchmark-summary"></div>
+
+                    <!-- Benchmark Chart -->
+                    <div class="chart-container">
+                        <h3>Query Performance Comparison</h3>
+                        <canvas id="benchmark-chart"></canvas>
+                    </div>
+
+                    <!-- Benchmark Table -->
+                    <div class="results-table-container">
+                        <h3>Detailed Results</h3>
+                        <div class="table-wrapper">
+                            <table id="benchmark-table">
+                                <thead>
+                                    <tr>
+                                        <th>Query</th>
+                                        <th>Complexity</th>
+                                        <th>Sequential (ms)</th>
+                                        <th>Parallel (ms)</th>
+                                        <th>Speedup</th>
+                                        <th>Efficiency</th>
+                                        <th>Rows</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="benchmark-tbody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Scalability Results -->
+                <div id="scalability-results" style="display:none;">
+                    <div class="chart-container">
+                        <h3>Worker Scalability</h3>
+                        <canvas id="scalability-chart"></canvas>
+                    </div>
+                </div>
+
+                <div id="benchmark-placeholder" class="placeholder">
+                    <div class="placeholder-icon">📈</div>
+                    <h3>Benchmark Suite</h3>
+                    <p>Run the full benchmark to compare sequential vs parallel performance across all queries.</p>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Loading Overlay -->
+    <div id="loading-overlay" class="loading-overlay" style="display:none;">
+        <div class="spinner"></div>
+        <p id="loading-text">Processing...</p>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
